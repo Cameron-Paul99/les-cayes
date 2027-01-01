@@ -161,7 +161,7 @@ void main() {
     await tester.tap(find.text('Continue with Google'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Finish creating your account'), findsOneWidget);
+    expect(find.text('Choose a username and birth date'), findsOneWidget);
     expect(find.text('Connected with google'), findsOneWidget);
     expect(find.textContaining('person@example.com'), findsOneWidget);
     expect(find.text('personexample'), findsOneWidget);
@@ -171,13 +171,13 @@ void main() {
     expect(find.text('Your feed'), findsNothing);
     expect(session.pendingIdentity?.email, 'person@example.com');
 
-    await tester.tap(find.byKey(const Key('createAccountButton')));
+    await tester.tap(find.byKey(const Key('finishAccountButton')));
     await tester.pumpAndSettle();
     expect(find.text('Choose a username'), findsNothing);
     expect(find.text('Enter your birth date'), findsOneWidget);
 
     await _fillSocialProfileForm(tester, username: 'personexample');
-    await _submitProfile(tester);
+    await _submitSocialProfile(tester);
 
     expect(find.text('Your feed'), findsOneWidget);
     expect(session.account?.provider, 'google');
@@ -219,7 +219,7 @@ void main() {
     await tester.tap(find.text('Create account with Google'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Finish creating your account'), findsOneWidget);
+    expect(find.text('Choose a username and birth date'), findsOneWidget);
     expect(find.text('Connected with google'), findsOneWidget);
     expect(find.byKey(const Key('usernameField')), findsOneWidget);
     expect(find.byKey(const Key('birthDateField')), findsOneWidget);
@@ -228,7 +228,7 @@ void main() {
     expect(session.pendingIdentity?.email, 'person@example.com');
 
     await _fillSocialProfileForm(tester, username: 'personexample');
-    await _submitProfile(tester);
+    await _submitSocialProfile(tester);
 
     expect(find.text('Your feed'), findsOneWidget);
     expect(session.account?.username, 'personexample');
@@ -243,7 +243,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Your feed'), findsOneWidget);
-    expect(find.text('Finish creating your account'), findsNothing);
+    expect(find.text('Choose a username and birth date'), findsNothing);
   });
 
   testWidgets('shows a login error from the backend', (
@@ -360,6 +360,12 @@ Future<void> _fillSocialProfileForm(
 Future<void> _submitProfile(WidgetTester tester) async {
   await tester.ensureVisible(find.byKey(const Key('createAccountButton')));
   await tester.tap(find.byKey(const Key('createAccountButton')));
+  await tester.pumpAndSettle();
+}
+
+Future<void> _submitSocialProfile(WidgetTester tester) async {
+  await tester.ensureVisible(find.byKey(const Key('finishAccountButton')));
+  await tester.tap(find.byKey(const Key('finishAccountButton')));
   await tester.pumpAndSettle();
 }
 

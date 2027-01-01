@@ -1,23 +1,21 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'package:les_cayes/auth/account_draft.dart';
-import 'package:les_cayes/auth/auth_identity.dart';
 import 'package:les_cayes/auth/auth_session.dart';
 
-/// Collects account details after email signup, or username and birth date after Google or Apple.
+/// Collects email, username, password, and birth date for email signup.
 class CreateProfilePage extends StatefulWidget {
-  const CreateProfilePage({super.key, required this.session, this.identity});
+  const CreateProfilePage({super.key, required this.session});
 
   final AuthSession session;
-  final AuthIdentity? identity;
 
   @override
   State<CreateProfilePage> createState() => _CreateProfilePageState();
 }
 
 class _CreateProfilePageState extends State<CreateProfilePage> {
-  late final TextEditingController _emailController;
-  late final TextEditingController _usernameController;
+  final _emailController = TextEditingController();
+  final _usernameController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
   final _birthDateController = TextEditingController();
@@ -27,44 +25,6 @@ class _CreateProfilePageState extends State<CreateProfilePage> {
   var _obscureConfirm = true;
   var _submitted = false;
   String? _formError;
-
-  AuthIdentity? get _identity =>
-      widget.identity ?? widget.session.pendingIdentity;
-
-  bool get _isSocialSignup => _identity != null;
-
-  bool get _needsSocialEmail {
-    final email = _identity?.email?.trim();
-    return _isSocialSignup && (email == null || email.isEmpty);
-  }
-
-  bool get _emailLocked {
-    final email = _identity?.email?.trim();
-    return email != null &&
-        email.isNotEmpty &&
-        (_identity?.emailVerified ?? false);
-  }
-
-  String get _accountEmail {
-    final identityEmail = _identity?.email?.trim();
-    if (identityEmail != null && identityEmail.isNotEmpty) {
-      return identityEmail;
-    }
-    return _emailController.text;
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    final identity = _identity;
-    _emailController = TextEditingController(text: identity?.email ?? '');
-    _usernameController = TextEditingController(
-      text: AccountValidator.suggestUsername(
-        name: identity?.name,
-        email: identity?.email,
-      ),
-    );
-  }
 
   @override
   void dispose() {
@@ -102,19 +62,13 @@ class _CreateProfilePageState extends State<CreateProfilePage> {
 
   AccountDraftErrors _currentErrors() {
     final birthDate = _parsedBirthDate;
-    var errors = _isSocialSignup
-        ? AccountValidator.validateSocial(
-            email: _accountEmail,
-            username: _usernameController.text,
-            birthDate: birthDate,
-          )
-        : AccountValidator.validate(
-            email: _emailController.text,
-            username: _usernameController.text,
-            password: _passwordController.text,
-            confirmPassword: _confirmPasswordController.text,
-            birthDate: birthDate,
-          );
+    var errors = AccountValidator.validate(
+      email: _emailController.text,
+      username: _usernameController.text,
+      password: _passwordController.text,
+      confirmPassword: _confirmPasswordController.text,
+      birthDate: birthDate,
+    );
     if (birthDate == null && _birthDateController.text.trim().isNotEmpty) {
       errors = AccountDraftErrors(
         email: errors.email,
@@ -128,6 +82,9 @@ class _CreateProfilePageState extends State<CreateProfilePage> {
   }
 
   void _onFieldChanged([String? _]) {
+    if (_formError != null) {
+      setState(() => _formError = null);
+    }
     if (!_submitted) {
       return;
     }
@@ -135,19 +92,13 @@ class _CreateProfilePageState extends State<CreateProfilePage> {
   }
 
   void _submit() {
-    final draft = _isSocialSignup
-        ? AccountValidator.parseSocial(
-            email: _accountEmail,
-            username: _usernameController.text,
-            birthDate: _parsedBirthDate,
-          )
-        : AccountValidator.parse(
-            email: _emailController.text,
-            username: _usernameController.text,
-            password: _passwordController.text,
-            confirmPassword: _confirmPasswordController.text,
-            birthDate: _parsedBirthDate,
-          );
+    final draft = AccountValidator.parse(
+      email: _emailController.text,
+      username: _usernameController.text,
+      password: _passwordController.text,
+      confirmPassword: _confirmPasswordController.text,
+      birthDate: _parsedBirthDate,
+    );
     if (draft == null) {
       setState(() {
         _submitted = true;
@@ -164,7 +115,6 @@ class _CreateProfilePageState extends State<CreateProfilePage> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final identity = _identity;
     return Scaffold(
       appBar: AppBar(
         title: const Text('Create account'),
@@ -185,48 +135,29 @@ class _CreateProfilePageState extends State<CreateProfilePage> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Text(
-                      identity == null
-                          ? 'Create your Les Cayes profile'
-                          : 'Finish creating your account',
+                      'Create your Les Cayes profile',
                       style: theme.textTheme.headlineSmall,
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      identity == null
-                          ? 'Enter your email, username, password, and birth date.'
-                          : 'Your ${identity.provider} sign-in is connected. Choose a username and enter your birth date.',
+                      'Enter your email, username, password, and birth date.',
                       style: theme.textTheme.bodyMedium?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
                     ),
-                    if (identity != null) ...[
-                      const SizedBox(height: 16),
-                      _IdentityBanner(identity: identity),
-                    ],
                     const SizedBox(height: 24),
-                    if (!_isSocialSignup || _needsSocialEmail) ...[
-                      TextField(
-                        key: const Key('emailField'),
-                        controller: _emailController,
-                        enabled: !_emailLocked,
-                        keyboardType: TextInputType.emailAddress,
-                        autofillHints: const [AutofillHints.email],
-                        onChanged: (value) {
-                          if (_formError != null) {
-                            setState(() => _formError = null);
-                          }
-                          _onFieldChanged(value);
-                        },
-                        decoration: InputDecoration(
-                          labelText: 'Email',
-                          errorText: _errors.email,
-                          helperText: _emailLocked
-                              ? 'Filled from your ${identity?.provider} account'
-                              : null,
-                        ),
+                    TextField(
+                      key: const Key('emailField'),
+                      controller: _emailController,
+                      keyboardType: TextInputType.emailAddress,
+                      autofillHints: const [AutofillHints.email],
+                      onChanged: _onFieldChanged,
+                      decoration: InputDecoration(
+                        labelText: 'Email',
+                        errorText: _errors.email,
                       ),
-                      const SizedBox(height: 16),
-                    ],
+                    ),
+                    const SizedBox(height: 16),
                     TextField(
                       key: const Key('usernameField'),
                       controller: _usernameController,
@@ -237,58 +168,56 @@ class _CreateProfilePageState extends State<CreateProfilePage> {
                         errorText: _errors.username,
                       ),
                     ),
-                    if (!_isSocialSignup) ...[
-                      const SizedBox(height: 16),
-                      TextField(
-                        key: const Key('passwordField'),
-                        controller: _passwordController,
-                        obscureText: _obscurePassword,
-                        autofillHints: const [AutofillHints.newPassword],
-                        onChanged: _onFieldChanged,
-                        decoration: InputDecoration(
-                          labelText: 'Password',
-                          errorText: _errors.password,
-                          suffixIcon: IconButton(
-                            tooltip: _obscurePassword
-                                ? 'Show password'
-                                : 'Hide password',
-                            onPressed: () => setState(
-                              () => _obscurePassword = !_obscurePassword,
-                            ),
-                            icon: Icon(
-                              _obscurePassword
-                                  ? Icons.visibility_outlined
-                                  : Icons.visibility_off_outlined,
-                            ),
+                    const SizedBox(height: 16),
+                    TextField(
+                      key: const Key('passwordField'),
+                      controller: _passwordController,
+                      obscureText: _obscurePassword,
+                      autofillHints: const [AutofillHints.newPassword],
+                      onChanged: _onFieldChanged,
+                      decoration: InputDecoration(
+                        labelText: 'Password',
+                        errorText: _errors.password,
+                        suffixIcon: IconButton(
+                          tooltip: _obscurePassword
+                              ? 'Show password'
+                              : 'Hide password',
+                          onPressed: () => setState(
+                            () => _obscurePassword = !_obscurePassword,
+                          ),
+                          icon: Icon(
+                            _obscurePassword
+                                ? Icons.visibility_outlined
+                                : Icons.visibility_off_outlined,
                           ),
                         ),
                       ),
-                      const SizedBox(height: 16),
-                      TextField(
-                        key: const Key('confirmPasswordField'),
-                        controller: _confirmPasswordController,
-                        obscureText: _obscureConfirm,
-                        autofillHints: const [AutofillHints.newPassword],
-                        onChanged: _onFieldChanged,
-                        decoration: InputDecoration(
-                          labelText: 'Confirm password',
-                          errorText: _errors.confirmPassword,
-                          suffixIcon: IconButton(
-                            tooltip: _obscureConfirm
-                                ? 'Show confirm password'
-                                : 'Hide confirm password',
-                            onPressed: () => setState(
-                              () => _obscureConfirm = !_obscureConfirm,
-                            ),
-                            icon: Icon(
-                              _obscureConfirm
-                                  ? Icons.visibility_outlined
-                                  : Icons.visibility_off_outlined,
-                            ),
+                    ),
+                    const SizedBox(height: 16),
+                    TextField(
+                      key: const Key('confirmPasswordField'),
+                      controller: _confirmPasswordController,
+                      obscureText: _obscureConfirm,
+                      autofillHints: const [AutofillHints.newPassword],
+                      onChanged: _onFieldChanged,
+                      decoration: InputDecoration(
+                        labelText: 'Confirm password',
+                        errorText: _errors.confirmPassword,
+                        suffixIcon: IconButton(
+                          tooltip: _obscureConfirm
+                              ? 'Show confirm password'
+                              : 'Hide confirm password',
+                          onPressed: () => setState(
+                            () => _obscureConfirm = !_obscureConfirm,
+                          ),
+                          icon: Icon(
+                            _obscureConfirm
+                                ? Icons.visibility_outlined
+                                : Icons.visibility_off_outlined,
                           ),
                         ),
                       ),
-                    ],
+                    ),
                     const SizedBox(height: 16),
                     TextField(
                       key: const Key('birthDateField'),
@@ -334,51 +263,6 @@ class _CreateProfilePageState extends State<CreateProfilePage> {
               ),
             ),
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _IdentityBanner extends StatelessWidget {
-  const _IdentityBanner({required this.identity});
-
-  final AuthIdentity identity;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final details = <String>[
-      if (identity.name != null && identity.name!.trim().isNotEmpty)
-        identity.name!.trim(),
-      if (identity.email != null && identity.email!.trim().isNotEmpty)
-        identity.email!.trim(),
-    ];
-
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Connected with ${identity.provider}',
-              style: theme.textTheme.titleSmall,
-            ),
-            if (details.isNotEmpty) ...[
-              const SizedBox(height: 4),
-              Text(
-                details.join(' · '),
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ],
-          ],
         ),
       ),
     );

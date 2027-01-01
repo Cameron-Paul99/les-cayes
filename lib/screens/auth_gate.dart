@@ -4,6 +4,7 @@ import 'package:les_cayes/auth/auth_client.dart';
 import 'package:les_cayes/auth/auth_session.dart';
 import 'package:les_cayes/auth/oauth_launcher.dart';
 import 'package:les_cayes/screens/app_shell.dart';
+import 'package:les_cayes/screens/complete_social_profile_page.dart';
 import 'package:les_cayes/screens/create_account_page.dart';
 import 'package:les_cayes/screens/create_profile_page.dart';
 import 'package:les_cayes/screens/login_page.dart';
@@ -31,10 +32,14 @@ class AuthGate extends StatelessWidget {
           return AppShell(account: account, onSignOut: session.signOut);
         }
         if (session.needsProfile) {
-          return CreateProfilePage(
-            session: session,
-            identity: session.pendingIdentity,
-          );
+          final identity = session.pendingIdentity;
+          if (identity != null) {
+            return CompleteSocialProfilePage(
+              session: session,
+              identity: identity,
+            );
+          }
+          return CreateProfilePage(session: session);
         }
         if (session.isChoosingSignup) {
           return CreateAccountPage(
