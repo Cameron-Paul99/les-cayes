@@ -8,7 +8,7 @@ The app opens on a login page that asks for a username or email and password, or
 
 - [Flutter](https://docs.flutter.dev/get-started/install) 3.50 or newer
 - Dart 3.14 or newer
-- The jacmel backend running locally, with Google and/or Apple credentials set
+- The jacmel backend running locally, with MongoDB and Google and/or Apple credentials set
 - Android Studio / Android SDK to run on Android
 - Xcode to run on iOS
 - Chrome to run on the web
@@ -20,9 +20,10 @@ flutter pub get
 flutter doctor
 ```
 
-Start jacmel from that repository:
+Start MongoDB, then start jacmel from that repository with `MONGO_URI` set:
 
 ```bash
+export MONGO_URI=mongodb://127.0.0.1:27017/jacmel
 go run ./cmd/server
 ```
 
@@ -36,13 +37,13 @@ Use `10.0.2.2` on the Android emulator so the app can reach a backend on the hos
 
 ## Login flow
 
-1. The login page accepts a username or email and password.
+1. The login page accepts a username or email and password and calls `POST /auth/login`.
 2. Google and Apple login use jacmel: `GET /auth/providers`, then `GET /auth/{google|apple}/login?format=json`.
 3. On Android and iOS, the app opens the provider URL in a WebView.
-4. jacmel finishes the provider callback and returns the verified identity JSON.
-5. If that Google or Apple identity already has a local account, the app signs the user in. Otherwise a separate page asks for a username and birth date.
-6. **Create an account** offers Google, Apple, or email. Email signup collects email, username, password, and birth date. After Google or Apple create-account, the same username and birth date page is shown.
-7. The app keeps created accounts in memory so the user can log back in with username or email and password. jacmel does not persist accounts or issue an account session yet.
+4. jacmel finishes the provider callback, saves the user, and returns the stored account JSON, including `id`.
+5. If that Google or Apple account already has a username and birth date, the app signs the user in. Otherwise a separate page asks for those fields and saves them with `POST /users/profile`.
+6. **Create an account** offers Google, Apple, or email. Email signup collects email, username, password, and birth date and calls `POST /users`. After Google or Apple create-account, the same username and birth date page is shown.
+7. jacmel does not issue a session token yet. The app keeps the returned user in memory for the current run and uses that user id when saving a Google or Apple profile. Passwords are sent only to jacmel and are not stored in the app.
 
 ## Run
 
@@ -67,7 +68,7 @@ flutter test
 lib/
   main.dart                 App entry point
   app.dart                  MaterialApp, theme, and auth gate
-  auth/                     jacmel login client and session
+  auth/                     jacmel account client and session
   theme/app_theme.dart      Light and dark Material 3 theme
   screens/                  Login, signup chooser, email profile form, social profile page, OAuth WebView, and app shell
 android/                    Android host project

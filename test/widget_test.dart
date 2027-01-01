@@ -8,6 +8,7 @@ import 'package:les_cayes/auth/auth_exception.dart';
 import 'package:les_cayes/auth/auth_identity.dart';
 import 'package:les_cayes/auth/auth_session.dart';
 import 'package:les_cayes/auth/oauth_launcher.dart';
+import 'package:les_cayes/auth/user_account.dart';
 
 void main() {
   testWidgets('opens on the login page', (WidgetTester tester) async {
@@ -131,7 +132,7 @@ void main() {
     await tester.tap(find.byKey(const Key('loginButton')));
     await tester.pumpAndSettle();
 
-    expect(find.text('Incorrect username, email, or password'), findsOneWidget);
+    expect(find.text('invalid login or password'), findsOneWidget);
     expect(find.text('Your feed'), findsNothing);
   });
 
@@ -140,18 +141,22 @@ void main() {
   ) async {
     final session = AuthSession();
     addTearDown(session.dispose);
+    final api = FakeAuthClient();
 
     await tester.pumpWidget(
       LesCayesApp(
         session: session,
-        api: FakeAuthClient(),
+        api: api,
         oauthLauncher: FakeOAuthLauncher(
-          identity: const AuthIdentity(
-            provider: 'google',
-            subject: 'google-user',
+          api: api,
+          user: const UserAccount(
+            id: 'google-1',
             email: 'person@example.com',
-            emailVerified: true,
-            name: 'Person Example',
+            username: '',
+            birthDate: null,
+            provider: 'google',
+            providerSubject: 'google-user',
+            displayName: 'Person Example',
           ),
         ),
       ),
@@ -169,7 +174,7 @@ void main() {
     expect(find.byKey(const Key('passwordField')), findsNothing);
     expect(find.byKey(const Key('confirmPasswordField')), findsNothing);
     expect(find.text('Your feed'), findsNothing);
-    expect(session.pendingIdentity?.email, 'person@example.com');
+    expect(session.pendingUser?.email, 'person@example.com');
 
     await tester.tap(find.byKey(const Key('finishAccountButton')));
     await tester.pumpAndSettle();
@@ -190,18 +195,22 @@ void main() {
   ) async {
     final session = AuthSession();
     addTearDown(session.dispose);
+    final api = FakeAuthClient();
 
     await tester.pumpWidget(
       LesCayesApp(
         session: session,
-        api: FakeAuthClient(),
+        api: api,
         oauthLauncher: FakeOAuthLauncher(
-          identity: const AuthIdentity(
-            provider: 'google',
-            subject: 'google-user',
+          api: api,
+          user: const UserAccount(
+            id: 'google-1',
             email: 'person@example.com',
-            emailVerified: true,
-            name: 'Person Example',
+            username: '',
+            birthDate: null,
+            provider: 'google',
+            providerSubject: 'google-user',
+            displayName: 'Person Example',
           ),
         ),
       ),
@@ -225,7 +234,7 @@ void main() {
     expect(find.byKey(const Key('birthDateField')), findsOneWidget);
     expect(find.byKey(const Key('emailField')), findsNothing);
     expect(find.byKey(const Key('passwordField')), findsNothing);
-    expect(session.pendingIdentity?.email, 'person@example.com');
+    expect(session.pendingUser?.email, 'person@example.com');
 
     await _fillSocialProfileForm(tester, username: 'personexample');
     await _submitSocialProfile(tester);
@@ -266,20 +275,15 @@ void main() {
 
   testWidgets('switches tabs and can sign out', (WidgetTester tester) async {
     final session = AuthSession()
-      ..beginProfile(
-        const AuthIdentity(
-          provider: 'apple',
-          subject: 'apple-user',
-          email: 'apple@example.com',
-          name: 'Ada Lovelace',
-        ),
-      )
-      ..completeAccount(
-        AccountDraft(
+      ..signIn(
+        UserAccount(
+          id: 'apple-1',
           email: 'apple@example.com',
           username: 'ada',
-          password: '',
           birthDate: DateTime(1990, 12, 10),
+          provider: 'apple',
+          providerSubject: 'apple-user',
+          displayName: 'Ada Lovelace',
         ),
       );
     addTearDown(session.dispose);
@@ -377,6 +381,9 @@ class FakeAuthClient implements AuthClient {
 
   final AuthProviders providers;
   final String? startError;
+  final Map<String, UserAccount> _users = {};
+  final Map<String, String> _passwords = {};
+  var _nextId = 1;
 
   @override
   Future<AuthProviders> fetchProviders() async => providers;
@@ -388,19 +395,111 @@ class FakeAuthClient implements AuthClient {
     }
     return Uri.parse('https://example.com/$provider');
   }
+
+  @override
+  Future<UserAccount> createUser({
+    required String email,
+    required String username,
+    required String password,
+    required String birthDate,
+  }) async {
+    final duplicate = _users.values.any(
+      (user) =>
+          user.email.toLowerCase() == email.toLowerCase() ||
+          user.username.toLowerCase() == username.toLowerCase(),
+    );
+    if (duplicate) {
+      throw const AuthException('email or username already exists');
+    }
+    final user = UserAccount(
+      id: 'user-${_nextId++}',
+      email: email.toLowerCase(),
+      username: username,
+      birthDate: AccountValidator.parseBirthDate(birthDate),
+    );
+    _users[user.id] = user;
+    _passwords[user.id] = password;
+    return user;
+  }
+
+  @override
+  Future<UserAccount> signIn({
+    required String login,
+    required String password,
+  }) async {
+    final value = login.trim().toLowerCase();
+    for (final user in _users.values) {
+      final matches =
+          user.email.toLowerCase() == value ||
+          user.username.toLowerCase() == value;
+      if (matches && _passwords[user.id] == password) {
+        return user;
+      }
+    }
+    throw const AuthException('invalid login or password');
+  }
+
+  @override
+  Future<UserAccount> updateProfile({
+    required String id,
+    String? username,
+    String? birthDate,
+  }) async {
+    final current = _users[id];
+    if (current == null) {
+      throw const AuthException('user not found');
+    }
+    if (username != null) {
+      final taken = _users.values.any(
+        (user) =>
+            user.id != id &&
+            user.username.toLowerCase() == username.toLowerCase(),
+      );
+      if (taken) {
+        throw const AuthException('email or username already exists');
+      }
+    }
+    final updated = UserAccount(
+      id: current.id,
+      email: current.email,
+      username: username ?? current.username,
+      birthDate: birthDate == null
+          ? current.birthDate
+          : AccountValidator.parseBirthDate(birthDate),
+      provider: current.provider,
+      providerSubject: current.providerSubject,
+      displayName: current.displayName,
+    );
+    _users[id] = updated;
+    return updated;
+  }
+
+  UserAccount saveSocialUser(UserAccount user) {
+    final existing = _users[user.id];
+    if (existing != null) {
+      return existing;
+    }
+    _users[user.id] = user;
+    return user;
+  }
 }
 
 class FakeOAuthLauncher implements OAuthLauncher {
-  FakeOAuthLauncher({this.identity});
+  FakeOAuthLauncher({this.api, this.user});
 
-  final AuthIdentity? identity;
+  final FakeAuthClient? api;
+  final UserAccount? user;
 
   @override
-  Future<AuthIdentity?> complete({
+  Future<UserAccount?> complete({
     required BuildContext context,
     required String provider,
     required Uri authorizationUrl,
   }) async {
-    return identity;
+    final account = user;
+    if (account == null) {
+      return null;
+    }
+    return api?.saveSocialUser(account) ?? account;
   }
 }

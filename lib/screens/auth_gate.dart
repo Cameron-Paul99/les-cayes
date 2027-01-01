@@ -32,14 +32,15 @@ class AuthGate extends StatelessWidget {
           return AppShell(account: account, onSignOut: session.signOut);
         }
         if (session.needsProfile) {
-          final identity = session.pendingIdentity;
-          if (identity != null) {
+          final pendingUser = session.pendingUser;
+          if (pendingUser != null) {
             return CompleteSocialProfilePage(
               session: session,
-              identity: identity,
+              api: api,
+              user: pendingUser,
             );
           }
-          return CreateProfilePage(session: session);
+          return CreateProfilePage(session: session, api: api);
         }
         if (session.isChoosingSignup) {
           return CreateAccountPage(

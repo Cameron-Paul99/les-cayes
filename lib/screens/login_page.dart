@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'package:les_cayes/auth/auth_client.dart';
+import 'package:les_cayes/auth/auth_exception.dart';
 import 'package:les_cayes/auth/auth_session.dart';
 import 'package:les_cayes/auth/oauth_launcher.dart';
 import 'package:les_cayes/screens/social_auth_buttons.dart';
@@ -29,6 +30,7 @@ class _LoginPageState extends State<LoginPage> {
   String? _passwordError;
   String? _formError;
   var _obscurePassword = true;
+  var _submitting = false;
 
   @override
   void dispose() {
@@ -37,7 +39,10 @@ class _LoginPageState extends State<LoginPage> {
     super.dispose();
   }
 
-  void _submit() {
+  Future<void> _submit() async {
+    if (_submitting) {
+      return;
+    }
     final identifier = _identifierController.text.trim();
     final password = _passwordController.text;
     setState(() {
@@ -51,12 +56,25 @@ class _LoginPageState extends State<LoginPage> {
       return;
     }
 
-    final error = widget.session.signInWithPassword(
-      identifier: identifier,
-      password: password,
-    );
-    if (error != null) {
-      setState(() => _formError = error);
+    setState(() => _submitting = true);
+    try {
+      final user = await widget.api.signIn(
+        login: identifier,
+        password: password,
+      );
+      if (!mounted) {
+        return;
+      }
+      widget.session.signIn(user);
+    } on AuthException catch (error) {
+      if (!mounted) {
+        return;
+      }
+      setState(() => _formError = error.message);
+    } finally {
+      if (mounted) {
+        setState(() => _submitting = false);
+      }
     }
   }
 
@@ -164,8 +182,8 @@ class _LoginPageState extends State<LoginPage> {
                     const SizedBox(height: 16),
                     FilledButton(
                       key: const Key('loginButton'),
-                      onPressed: _submit,
-                      child: const Text('Log in'),
+                      onPressed: _submitting ? null : _submit,
+                      child: Text(_submitting ? 'Logging in…' : 'Log in'),
                     ),
                     const SizedBox(height: 20),
                     Row(
@@ -187,7 +205,7 @@ class _LoginPageState extends State<LoginPage> {
                     SocialAuthButtons(
                       api: widget.api,
                       oauthLauncher: widget.oauthLauncher,
-                      onIdentity: widget.session.continueWithIdentity,
+                      onUser: widget.session.signIn,
                     ),
                     const SizedBox(height: 16),
                     TextButton(

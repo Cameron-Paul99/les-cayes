@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 /// Validated values from the create-profile form.
 class AccountDraft {
   const AccountDraft({
@@ -40,7 +42,7 @@ class AccountDraftErrors {
 /// Validates the account fields collected after signup or social login.
 abstract final class AccountValidator {
   static final _emailPattern = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
-  static final _usernamePattern = RegExp(r'^[a-zA-Z0-9_]{3,20}$');
+  static final _usernamePattern = RegExp(r'^[a-zA-Z0-9_]{3,30}$');
 
   static const minimumAge = 13;
 
@@ -89,26 +91,22 @@ abstract final class AccountValidator {
   }
 
   static AccountDraftErrors validateSocial({
-    required String email,
     required String username,
     required DateTime? birthDate,
     DateTime? now,
   }) {
     return AccountDraftErrors(
-      email: _emailError(email),
       username: _usernameError(username),
       birthDate: _birthDateError(birthDate, now ?? DateTime.now()),
     );
   }
 
   static AccountDraft? parseSocial({
-    required String email,
     required String username,
     required DateTime? birthDate,
     DateTime? now,
   }) {
     final errors = validateSocial(
-      email: email,
       username: username,
       birthDate: birthDate,
       now: now,
@@ -117,7 +115,7 @@ abstract final class AccountValidator {
       return null;
     }
     return AccountDraft(
-      email: email.trim(),
+      email: '',
       username: username.trim(),
       password: '',
       birthDate: DateTime(birthDate.year, birthDate.month, birthDate.day),
@@ -149,7 +147,7 @@ abstract final class AccountValidator {
     final source = (name ?? email?.split('@').first ?? '').trim();
     final cleaned = source.toLowerCase().replaceAll(RegExp(r'[^a-z0-9_]'), '');
     if (cleaned.length >= 3) {
-      return cleaned.substring(0, cleaned.length.clamp(3, 20));
+      return cleaned.substring(0, cleaned.length.clamp(3, 30));
     }
     return cleaned;
   }
@@ -171,7 +169,7 @@ abstract final class AccountValidator {
       return 'Choose a username';
     }
     if (!_usernamePattern.hasMatch(value)) {
-      return 'Use 3 to 20 letters, numbers, or underscores';
+      return 'Use 3 to 30 letters, numbers, or underscores';
     }
     return null;
   }
@@ -182,6 +180,9 @@ abstract final class AccountValidator {
     }
     if (password.length < 8) {
       return 'Use at least 8 characters';
+    }
+    if (utf8.encode(password).length > 72) {
+      return 'Use at most 72 bytes';
     }
     return null;
   }

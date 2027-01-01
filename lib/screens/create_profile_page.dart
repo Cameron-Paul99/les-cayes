@@ -1,13 +1,20 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'package:les_cayes/auth/account_draft.dart';
+import 'package:les_cayes/auth/auth_client.dart';
+import 'package:les_cayes/auth/auth_exception.dart';
 import 'package:les_cayes/auth/auth_session.dart';
 
 /// Collects email, username, password, and birth date for email signup.
 class CreateProfilePage extends StatefulWidget {
-  const CreateProfilePage({super.key, required this.session});
+  const CreateProfilePage({
+    super.key,
+    required this.session,
+    required this.api,
+  });
 
   final AuthSession session;
+  final AuthClient api;
 
   @override
   State<CreateProfilePage> createState() => _CreateProfilePageState();
@@ -24,6 +31,7 @@ class _CreateProfilePageState extends State<CreateProfilePage> {
   var _obscurePassword = true;
   var _obscureConfirm = true;
   var _submitted = false;
+  var _submitting = false;
   String? _formError;
 
   @override
@@ -91,7 +99,10 @@ class _CreateProfilePageState extends State<CreateProfilePage> {
     setState(() => _errors = _currentErrors());
   }
 
-  void _submit() {
+  Future<void> _submit() async {
+    if (_submitting) {
+      return;
+    }
     final draft = AccountValidator.parse(
       email: _emailController.text,
       username: _usernameController.text,
@@ -106,9 +117,31 @@ class _CreateProfilePageState extends State<CreateProfilePage> {
       });
       return;
     }
-    final error = widget.session.completeAccount(draft);
-    if (error != null) {
-      setState(() => _formError = error);
+
+    setState(() {
+      _submitting = true;
+      _formError = null;
+    });
+    try {
+      final user = await widget.api.createUser(
+        email: draft.email,
+        username: draft.username,
+        password: draft.password,
+        birthDate: AccountValidator.formatBirthDate(draft.birthDate),
+      );
+      if (!mounted) {
+        return;
+      }
+      widget.session.signIn(user);
+    } on AuthException catch (error) {
+      if (!mounted) {
+        return;
+      }
+      setState(() => _formError = error.message);
+    } finally {
+      if (mounted) {
+        setState(() => _submitting = false);
+      }
     }
   }
 
@@ -255,8 +288,10 @@ class _CreateProfilePageState extends State<CreateProfilePage> {
                     ],
                     FilledButton(
                       key: const Key('createAccountButton'),
-                      onPressed: _submit,
-                      child: const Text('Create account'),
+                      onPressed: _submitting ? null : _submit,
+                      child: Text(
+                        _submitting ? 'Creating account…' : 'Create account',
+                      ),
                     ),
                   ],
                 ),

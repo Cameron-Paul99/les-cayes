@@ -1,19 +1,23 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'package:les_cayes/auth/account_draft.dart';
-import 'package:les_cayes/auth/auth_identity.dart';
+import 'package:les_cayes/auth/auth_client.dart';
+import 'package:les_cayes/auth/auth_exception.dart';
 import 'package:les_cayes/auth/auth_session.dart';
+import 'package:les_cayes/auth/user_account.dart';
 
 /// Collects a username and birth date after Google or Apple sign-in.
 class CompleteSocialProfilePage extends StatefulWidget {
   const CompleteSocialProfilePage({
     super.key,
     required this.session,
-    required this.identity,
+    required this.api,
+    required this.user,
   });
 
   final AuthSession session;
-  final AuthIdentity identity;
+  final AuthClient api;
+  final UserAccount user;
 
   @override
   State<CompleteSocialProfilePage> createState() =>
@@ -22,41 +26,36 @@ class CompleteSocialProfilePage extends StatefulWidget {
 
 class _CompleteSocialProfilePageState extends State<CompleteSocialProfilePage> {
   late final TextEditingController _usernameController;
-  final _emailController = TextEditingController();
-  final _birthDateController = TextEditingController();
+  late final TextEditingController _birthDateController;
   DateTime? _birthDate;
   AccountDraftErrors _errors = const AccountDraftErrors();
   var _submitted = false;
+  var _submitting = false;
   String? _formError;
-
-  bool get _needsEmail {
-    final email = widget.identity.email?.trim();
-    return email == null || email.isEmpty;
-  }
-
-  String get _accountEmail {
-    final identityEmail = widget.identity.email?.trim();
-    if (identityEmail != null && identityEmail.isNotEmpty) {
-      return identityEmail;
-    }
-    return _emailController.text;
-  }
 
   @override
   void initState() {
     super.initState();
+    final existingUsername = widget.user.username.trim();
     _usernameController = TextEditingController(
-      text: AccountValidator.suggestUsername(
-        name: widget.identity.name,
-        email: widget.identity.email,
-      ),
+      text: existingUsername.isNotEmpty
+          ? existingUsername
+          : AccountValidator.suggestUsername(
+              name: widget.user.displayName,
+              email: widget.user.email,
+            ),
+    );
+    _birthDate = widget.user.birthDate;
+    _birthDateController = TextEditingController(
+      text: _birthDate == null
+          ? ''
+          : AccountValidator.formatBirthDate(_birthDate!),
     );
   }
 
   @override
   void dispose() {
     _usernameController.dispose();
-    _emailController.dispose();
     _birthDateController.dispose();
     super.dispose();
   }
@@ -88,13 +87,11 @@ class _CompleteSocialProfilePageState extends State<CompleteSocialProfilePage> {
   AccountDraftErrors _currentErrors() {
     final birthDate = _parsedBirthDate;
     var errors = AccountValidator.validateSocial(
-      email: _accountEmail,
       username: _usernameController.text,
       birthDate: birthDate,
     );
     if (birthDate == null && _birthDateController.text.trim().isNotEmpty) {
       errors = AccountDraftErrors(
-        email: errors.email,
         username: errors.username,
         birthDate: 'Use YYYY-MM-DD',
       );
@@ -112,9 +109,11 @@ class _CompleteSocialProfilePageState extends State<CompleteSocialProfilePage> {
     setState(() => _errors = _currentErrors());
   }
 
-  void _submit() {
+  Future<void> _submit() async {
+    if (_submitting) {
+      return;
+    }
     final draft = AccountValidator.parseSocial(
-      email: _accountEmail,
       username: _usernameController.text,
       birthDate: _parsedBirthDate,
     );
@@ -125,16 +124,41 @@ class _CompleteSocialProfilePageState extends State<CompleteSocialProfilePage> {
       });
       return;
     }
-    final error = widget.session.completeAccount(draft);
-    if (error != null) {
-      setState(() => _formError = error);
+
+    setState(() {
+      _submitting = true;
+      _formError = null;
+    });
+    try {
+      final user = await widget.api.updateProfile(
+        id: widget.user.id,
+        username: draft.username,
+        birthDate: AccountValidator.formatBirthDate(draft.birthDate),
+      );
+      if (!mounted) {
+        return;
+      }
+      widget.session.signIn(user);
+    } on AuthException catch (error) {
+      if (!mounted) {
+        return;
+      }
+      setState(() => _formError = error.message);
+    } finally {
+      if (mounted) {
+        setState(() => _submitting = false);
+      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final identity = widget.identity;
+    final user = widget.user;
+    final provider = user.provider?.trim();
+    final connectedWith = provider == null || provider.isEmpty
+        ? 'account'
+        : '$provider account';
 
     return Scaffold(
       appBar: AppBar(
@@ -161,28 +185,14 @@ class _CompleteSocialProfilePageState extends State<CompleteSocialProfilePage> {
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      'Your ${identity.provider} account is connected. Finish creating your Les Cayes profile.',
+                      'Your $connectedWith is connected. Finish creating your Les Cayes profile.',
                       style: theme.textTheme.bodyMedium?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
                     ),
                     const SizedBox(height: 16),
-                    _IdentityBanner(identity: identity),
+                    _IdentityBanner(user: user),
                     const SizedBox(height: 24),
-                    if (_needsEmail) ...[
-                      TextField(
-                        key: const Key('socialEmailField'),
-                        controller: _emailController,
-                        keyboardType: TextInputType.emailAddress,
-                        autofillHints: const [AutofillHints.email],
-                        onChanged: _onFieldChanged,
-                        decoration: InputDecoration(
-                          labelText: 'Email',
-                          errorText: _errors.email,
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                    ],
                     TextField(
                       key: const Key('usernameField'),
                       controller: _usernameController,
@@ -230,8 +240,8 @@ class _CompleteSocialProfilePageState extends State<CompleteSocialProfilePage> {
                     ],
                     FilledButton(
                       key: const Key('finishAccountButton'),
-                      onPressed: _submit,
-                      child: const Text('Continue'),
+                      onPressed: _submitting ? null : _submit,
+                      child: Text(_submitting ? 'Saving…' : 'Continue'),
                     ),
                   ],
                 ),
@@ -245,18 +255,18 @@ class _CompleteSocialProfilePageState extends State<CompleteSocialProfilePage> {
 }
 
 class _IdentityBanner extends StatelessWidget {
-  const _IdentityBanner({required this.identity});
+  const _IdentityBanner({required this.user});
 
-  final AuthIdentity identity;
+  final UserAccount user;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final provider = user.provider?.trim();
     final details = <String>[
-      if (identity.name != null && identity.name!.trim().isNotEmpty)
-        identity.name!.trim(),
-      if (identity.email != null && identity.email!.trim().isNotEmpty)
-        identity.email!.trim(),
+      if (user.displayName != null && user.displayName!.trim().isNotEmpty)
+        user.displayName!.trim(),
+      if (user.email.trim().isNotEmpty) user.email.trim(),
     ];
 
     return DecoratedBox(
@@ -270,7 +280,9 @@ class _IdentityBanner extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Connected with ${identity.provider}',
+              provider == null || provider.isEmpty
+                  ? 'Connected account'
+                  : 'Connected with $provider',
               style: theme.textTheme.titleSmall,
             ),
             if (details.isNotEmpty) ...[

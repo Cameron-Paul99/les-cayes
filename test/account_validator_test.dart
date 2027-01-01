@@ -31,7 +31,7 @@ void main() {
     );
 
     expect(errors.email, 'Enter a valid email address');
-    expect(errors.username, 'Use 3 to 20 letters, numbers, or underscores');
+    expect(errors.username, 'Use 3 to 30 letters, numbers, or underscores');
     expect(errors.password, 'Use at least 8 characters');
     expect(errors.confirmPassword, 'Passwords do not match');
     expect(errors.birthDate, 'You must be at least 13 years old');
@@ -39,7 +39,6 @@ void main() {
 
   test('accepts social signup with username and birth date only', () {
     final draft = AccountValidator.parseSocial(
-      email: 'person@example.com',
       username: 'personexample',
       birthDate: DateTime(2000, 5, 4),
       now: now,

@@ -112,7 +112,7 @@ class _ProfileTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final provider = account.provider;
-    final birthDate = AccountValidator.formatBirthDate(account.birthDate);
+    final birthDate = account.birthDate;
 
     return Center(
       child: ConstrainedBox(
@@ -125,20 +125,24 @@ class _ProfileTab extends StatelessWidget {
               Icon(Icons.person, size: 48, color: theme.colorScheme.primary),
               const SizedBox(height: 16),
               Text(account.username, style: theme.textTheme.headlineSmall),
-              const SizedBox(height: 8),
-              Text(
-                account.email,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
+              if (account.email.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Text(
+                  account.email,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                'Born $birthDate',
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
+              ],
+              if (birthDate != null) ...[
+                const SizedBox(height: 4),
+                Text(
+                  'Born ${AccountValidator.formatBirthDate(birthDate)}',
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
                 ),
-              ),
+              ],
               if (provider != null && provider.isNotEmpty) ...[
                 const SizedBox(height: 4),
                 Text(

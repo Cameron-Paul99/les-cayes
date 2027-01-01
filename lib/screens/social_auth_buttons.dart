@@ -4,6 +4,7 @@ import 'package:les_cayes/auth/auth_client.dart';
 import 'package:les_cayes/auth/auth_exception.dart';
 import 'package:les_cayes/auth/auth_identity.dart';
 import 'package:les_cayes/auth/oauth_launcher.dart';
+import 'package:les_cayes/auth/user_account.dart';
 
 /// Google and Apple buttons backed by the jacmel login service.
 class SocialAuthButtons extends StatefulWidget {
@@ -11,14 +12,14 @@ class SocialAuthButtons extends StatefulWidget {
     super.key,
     required this.api,
     required this.oauthLauncher,
-    required this.onIdentity,
+    required this.onUser,
     this.googleLabel = 'Continue with Google',
     this.appleLabel = 'Continue with Apple',
   });
 
   final AuthClient api;
   final OAuthLauncher oauthLauncher;
-  final ValueChanged<AuthIdentity> onIdentity;
+  final ValueChanged<UserAccount> onUser;
   final String googleLabel;
   final String appleLabel;
 
@@ -76,15 +77,15 @@ class _SocialAuthButtonsState extends State<SocialAuthButtons> {
       if (!mounted) {
         return;
       }
-      final identity = await widget.oauthLauncher.complete(
+      final user = await widget.oauthLauncher.complete(
         context: context,
         provider: provider,
         authorizationUrl: authorizationUrl,
       );
-      if (!mounted || identity == null) {
+      if (!mounted || user == null) {
         return;
       }
-      widget.onIdentity(identity);
+      widget.onUser(user);
     } on AuthException catch (error) {
       if (!mounted) {
         return;

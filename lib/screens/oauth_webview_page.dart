@@ -79,13 +79,13 @@ class _OAuthWebViewPageState extends State<OAuthWebViewPage> {
       final raw = await _controller.runJavaScriptReturningResult(
         'document.body ? (document.body.innerText || document.body.textContent || "") : ""',
       );
-      final identity = OAuthCallback.parseIdentity(
+      final user = OAuthCallback.parseUser(
         OAuthCallback.unwrapJavaScriptResult(raw),
       );
       if (!mounted) {
         return;
       }
-      Navigator.of(context).pop(identity);
+      Navigator.of(context).pop(user);
     } on AuthException catch (error) {
       if (!mounted) {
         return;

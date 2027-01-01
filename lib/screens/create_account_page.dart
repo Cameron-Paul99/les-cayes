@@ -57,7 +57,7 @@ class CreateAccountPage extends StatelessWidget {
                     oauthLauncher: oauthLauncher,
                     googleLabel: 'Create account with Google',
                     appleLabel: 'Create account with Apple',
-                    onIdentity: session.continueWithIdentity,
+                    onUser: session.signIn,
                   ),
                   const SizedBox(height: 24),
                   Row(

@@ -73,9 +73,110 @@ void main() {
     );
   });
 
-  test('parseIdentity reads the jacmel callback payload', () {
-    final identity = OAuthCallback.parseIdentity(
+  test('createUser posts signup fields and reads the saved user', () async {
+    final api = AuthApi(
+      baseUrl: 'http://localhost:8080',
+      client: MockClient((request) async {
+        expect(request.method, 'POST');
+        expect(request.url.path, '/users');
+        expect(request.headers['Content-Type'], 'application/json');
+        expect(jsonDecode(request.body), {
+          'email': 'ada@example.com',
+          'username': 'ada_lovelace',
+          'password': 'correct-horse',
+          'birth_date': '1815-12-10',
+        });
+        return http.Response(
+          jsonEncode({
+            'id': 'user-1',
+            'email': 'ada@example.com',
+            'username': 'ada_lovelace',
+            'birth_date': '1815-12-10',
+          }),
+          201,
+          headers: {'content-type': 'application/json'},
+        );
+      }),
+    );
+
+    final user = await api.createUser(
+      email: 'ada@example.com',
+      username: 'ada_lovelace',
+      password: 'correct-horse',
+      birthDate: '1815-12-10',
+    );
+    expect(user.id, 'user-1');
+    expect(user.username, 'ada_lovelace');
+    expect(user.needsProfile, isFalse);
+  });
+
+  test('signIn posts the login field and surfaces bad credentials', () async {
+    final api = AuthApi(
+      baseUrl: 'http://localhost:8080',
+      client: MockClient((request) async {
+        expect(request.url.path, '/auth/login');
+        expect(jsonDecode(request.body), {
+          'login': 'ada_lovelace',
+          'password': 'wrong-password',
+        });
+        return http.Response(
+          jsonEncode({'error': 'invalid login or password'}),
+          401,
+          headers: {'content-type': 'application/json'},
+        );
+      }),
+    );
+
+    expect(
+      () => api.signIn(login: 'ada_lovelace', password: 'wrong-password'),
+      throwsA(
+        isA<AuthException>().having(
+          (error) => error.message,
+          'message',
+          'invalid login or password',
+        ),
+      ),
+    );
+  });
+
+  test('updateProfile posts the user id with username and birth date', () async {
+    final api = AuthApi(
+      baseUrl: 'http://localhost:8080',
+      client: MockClient((request) async {
+        expect(request.url.path, '/users/profile');
+        expect(jsonDecode(request.body), {
+          'id': 'user-2',
+          'username': 'personexample',
+          'birth_date': '2000-01-15',
+        });
+        return http.Response(
+          jsonEncode({
+            'id': 'user-2',
+            'email': 'person@example.com',
+            'username': 'personexample',
+            'birth_date': '2000-01-15',
+            'provider': 'google',
+            'subject': 'google-user',
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }),
+    );
+
+    final user = await api.updateProfile(
+      id: 'user-2',
+      username: 'personexample',
+      birthDate: '2000-01-15',
+    );
+    expect(user.username, 'personexample');
+    expect(user.needsProfile, isFalse);
+  });
+
+  test('parseUser reads the saved jacmel callback user', () {
+    final user = OAuthCallback.parseUser(
       jsonEncode({
+        'id': 'user-2',
         'provider': 'google',
         'subject': 'google-user',
         'email': 'person@example.com',
@@ -84,14 +185,15 @@ void main() {
       }),
     );
 
-    expect(identity.provider, 'google');
-    expect(identity.displayName, 'Person Example');
-    expect(identity.emailVerified, isTrue);
+    expect(user.id, 'user-2');
+    expect(user.provider, 'google');
+    expect(user.displayName, 'Person Example');
+    expect(user.needsProfile, isTrue);
   });
 
-  test('parseIdentity surfaces callback errors', () {
+  test('parseUser surfaces callback errors', () {
     expect(
-      () => OAuthCallback.parseIdentity(jsonEncode({'error': 'invalid state'})),
+      () => OAuthCallback.parseUser(jsonEncode({'error': 'invalid state'})),
       throwsA(
         isA<AuthException>().having(
           (error) => error.message,
