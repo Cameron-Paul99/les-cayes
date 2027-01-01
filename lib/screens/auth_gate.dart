@@ -4,9 +4,10 @@ import 'package:les_cayes/auth/auth_client.dart';
 import 'package:les_cayes/auth/auth_session.dart';
 import 'package:les_cayes/auth/oauth_launcher.dart';
 import 'package:les_cayes/screens/app_shell.dart';
+import 'package:les_cayes/screens/create_profile_page.dart';
 import 'package:les_cayes/screens/login_page.dart';
 
-/// Shows the login page until jacmel returns a verified identity.
+/// Routes between login, profile creation, and the signed-in app.
 class AuthGate extends StatelessWidget {
   const AuthGate({
     super.key,
@@ -24,15 +25,21 @@ class AuthGate extends StatelessWidget {
     return ListenableBuilder(
       listenable: session,
       builder: (context, _) {
-        final identity = session.identity;
-        if (identity == null) {
-          return LoginPage(
+        final account = session.account;
+        if (account != null) {
+          return AppShell(account: account, onSignOut: session.signOut);
+        }
+        if (session.needsProfile) {
+          return CreateProfilePage(
             session: session,
-            api: api,
-            oauthLauncher: oauthLauncher,
+            identity: session.pendingIdentity,
           );
         }
-        return AppShell(identity: identity, onSignOut: session.signOut);
+        return LoginPage(
+          session: session,
+          api: api,
+          oauthLauncher: oauthLauncher,
+        );
       },
     );
   }

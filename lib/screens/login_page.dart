@@ -81,7 +81,7 @@ class _LoginPageState extends State<LoginPage> {
       if (!mounted || identity == null) {
         return;
       }
-      widget.session.signIn(identity);
+      widget.session.beginProfile(identity);
     } on AuthException catch (error) {
       if (!mounted) {
         return;
@@ -125,7 +125,7 @@ class _LoginPageState extends State<LoginPage> {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'Sign in to continue to your feed, messages, and profile.',
+                    'Sign in or create an account to continue to your feed, messages, and profile.',
                     textAlign: TextAlign.center,
                     style: theme.textTheme.bodyLarge?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
@@ -183,6 +183,13 @@ class _LoginPageState extends State<LoginPage> {
                       child: const Text('Try again'),
                     ),
                   ],
+                  const SizedBox(height: 16),
+                  TextButton(
+                    onPressed: _busyProvider == null
+                        ? () => widget.session.beginProfile()
+                        : null,
+                    child: const Text('Create an account'),
+                  ),
                   const SizedBox(height: 24),
                 ],
               ),

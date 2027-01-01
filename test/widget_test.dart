@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:les_cayes/app.dart';
+import 'package:les_cayes/auth/account_draft.dart';
 import 'package:les_cayes/auth/auth_client.dart';
 import 'package:les_cayes/auth/auth_exception.dart';
 import 'package:les_cayes/auth/auth_identity.dart';
@@ -18,10 +19,67 @@ void main() {
     expect(find.text('Les Cayes'), findsOneWidget);
     expect(find.text('Continue with Google'), findsOneWidget);
     expect(find.text('Continue with Apple'), findsOneWidget);
+    expect(find.text('Create an account'), findsOneWidget);
     expect(find.text('Your feed'), findsNothing);
   });
 
-  testWidgets('signs in with Google and opens the feed', (
+  testWidgets('creates an account without social login', (
+    WidgetTester tester,
+  ) async {
+    final session = AuthSession();
+    addTearDown(session.dispose);
+
+    await tester.pumpWidget(
+      LesCayesApp(
+        session: session,
+        api: FakeAuthClient(),
+        oauthLauncher: FakeOAuthLauncher(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Create an account'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Create your Les Cayes profile'), findsOneWidget);
+    await _fillProfileForm(tester);
+    await _submitProfile(tester);
+
+    expect(find.text('Your feed'), findsOneWidget);
+    expect(session.account?.email, 'new@example.com');
+    expect(session.account?.username, 'newuser');
+  });
+
+  testWidgets('shows validation errors before creating an account', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      LesCayesApp(api: FakeAuthClient(), oauthLauncher: FakeOAuthLauncher()),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Create an account'));
+    await tester.pumpAndSettle();
+    await _submitProfile(tester);
+
+    expect(find.text('Enter an email address'), findsOneWidget);
+    expect(find.text('Choose a username'), findsOneWidget);
+    expect(find.text('Enter a password'), findsOneWidget);
+    expect(find.text('Confirm your password'), findsOneWidget);
+    expect(find.text('Enter your birth date'), findsOneWidget);
+    expect(find.text('Your feed'), findsNothing);
+
+    await _fillProfileForm(tester);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Enter an email address'), findsNothing);
+    expect(find.text('Choose a username'), findsNothing);
+    expect(find.text('Enter a password'), findsNothing);
+    expect(find.text('Confirm your password'), findsNothing);
+    expect(find.text('Enter your birth date'), findsNothing);
+  });
+
+  testWidgets('Google sign-in opens create profile with identity details', (
     WidgetTester tester,
   ) async {
     final session = AuthSession();
@@ -36,6 +94,7 @@ void main() {
             provider: 'google',
             subject: 'google-user',
             email: 'person@example.com',
+            emailVerified: true,
             name: 'Person Example',
           ),
         ),
@@ -46,8 +105,24 @@ void main() {
     await tester.tap(find.text('Continue with Google'));
     await tester.pumpAndSettle();
 
+    expect(find.text('Finish creating your account'), findsOneWidget);
+    expect(find.text('Connected with google'), findsOneWidget);
+    expect(find.text('person@example.com'), findsWidgets);
+    expect(find.text('personexample'), findsOneWidget);
+    expect(find.text('Your feed'), findsNothing);
+    expect(session.pendingIdentity?.email, 'person@example.com');
+
+    await _fillProfileForm(
+      tester,
+      email: 'person@example.com',
+      username: 'personexample',
+    );
+    await _submitProfile(tester);
+
     expect(find.text('Your feed'), findsOneWidget);
-    expect(session.identity?.email, 'person@example.com');
+    expect(session.account?.provider, 'google');
+    expect(session.account?.email, 'person@example.com');
+    expect(session.account?.username, 'personexample');
   });
 
   testWidgets('shows a login error from the backend', (
@@ -70,12 +145,20 @@ void main() {
 
   testWidgets('switches tabs and can sign out', (WidgetTester tester) async {
     final session = AuthSession()
-      ..signIn(
+      ..beginProfile(
         const AuthIdentity(
           provider: 'apple',
           subject: 'apple-user',
           email: 'apple@example.com',
           name: 'Ada Lovelace',
+        ),
+      )
+      ..completeAccount(
+        AccountDraft(
+          email: 'apple@example.com',
+          username: 'ada',
+          password: 'password1',
+          birthDate: DateTime(1990, 12, 10),
         ),
       );
     addTearDown(session.dispose);
@@ -102,14 +185,42 @@ void main() {
     await tester.tap(find.byIcon(Icons.person_outline));
     await tester.pumpAndSettle();
 
-    expect(find.text('Ada Lovelace'), findsOneWidget);
-    expect(find.text('Signed in with apple'), findsOneWidget);
+    expect(find.text('ada'), findsOneWidget);
+    expect(find.text('apple@example.com'), findsOneWidget);
+    expect(find.text('Born 1990-12-10'), findsOneWidget);
+    expect(find.text('Connected with apple'), findsOneWidget);
 
     await tester.tap(find.text('Sign out'));
     await tester.pumpAndSettle();
 
     expect(find.text('Continue with Google'), findsOneWidget);
   });
+}
+
+Future<void> _fillProfileForm(
+  WidgetTester tester, {
+  String email = 'new@example.com',
+  String username = 'newuser',
+}) async {
+  final emailField = tester.widget<TextField>(
+    find.byKey(const Key('emailField')),
+  );
+  if (emailField.enabled ?? true) {
+    await tester.enterText(find.byKey(const Key('emailField')), email);
+  }
+  await tester.enterText(find.byKey(const Key('usernameField')), username);
+  await tester.enterText(find.byKey(const Key('passwordField')), 'password1');
+  await tester.enterText(
+    find.byKey(const Key('confirmPasswordField')),
+    'password1',
+  );
+  await tester.enterText(find.byKey(const Key('birthDateField')), '2000-01-15');
+}
+
+Future<void> _submitProfile(WidgetTester tester) async {
+  await tester.ensureVisible(find.byKey(const Key('createAccountButton')));
+  await tester.tap(find.byKey(const Key('createAccountButton')));
+  await tester.pumpAndSettle();
 }
 
 class FakeAuthClient implements AuthClient {
