@@ -2,7 +2,7 @@
 
 Flutter frontend for an interactive social media mobile app.
 
-The app opens on a login page that asks for a username or email and password, or Google and Apple sign-in through the [jacmel](https://github.com/Cameron-Paul99/jacmel) backend. **Create an account** offers Google, Apple, or email signup. Email signup uses the profile form for email, username, password, and birth date. After Google or Apple returns a verified identity, those details prefill that form. The five-tab shell (`Feed`, `Discover`, `Create`, `Activity`, `Profile`) is shown after login or account creation.
+The app opens on a login page that asks for a username or email and password, or Google and Apple sign-in through the [jacmel](https://github.com/Cameron-Paul99/jacmel) backend. **Create an account** offers Google, Apple, or email signup. Email signup uses the profile form for email, username, password, and birth date. After a first Google or Apple sign-in, the app asks only for a username and birth date. The five-tab shell (`Feed`, `Discover`, `Create`, `Activity`, `Profile`) is shown after login or account creation.
 
 ## Requirements
 
@@ -40,8 +40,8 @@ Use `10.0.2.2` on the Android emulator so the app can reach a backend on the hos
 2. Google and Apple login use jacmel: `GET /auth/providers`, then `GET /auth/{google|apple}/login?format=json`.
 3. On Android and iOS, the app opens the provider URL in a WebView.
 4. jacmel finishes the provider callback and returns the verified identity JSON.
-5. If that Google or Apple identity already has a local account, the app signs the user in. Otherwise it opens the profile form and prefills email and a suggested username.
-6. **Create an account** offers Google, Apple, or email. Email signup collects email, username, password, and birth date.
+5. If that Google or Apple identity already has a local account, the app signs the user in. Otherwise it asks for a username and birth date.
+6. **Create an account** offers Google, Apple, or email. Email signup collects email, username, password, and birth date. Google and Apple signup ask for a username and birth date.
 7. The app keeps created accounts in memory so the user can log back in with username or email and password. jacmel does not persist accounts or issue an account session yet.
 
 ## Run

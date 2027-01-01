@@ -22,6 +22,7 @@ class UserAccount {
 /// Account plus the password collected at signup.
 ///
 /// Password login is checked in memory until jacmel can persist accounts.
+/// Social accounts store an empty password and sign in through Google or Apple.
 class StoredAccount {
   const StoredAccount({required this.account, required this.password});
 

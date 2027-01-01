@@ -88,6 +88,42 @@ abstract final class AccountValidator {
     );
   }
 
+  static AccountDraftErrors validateSocial({
+    required String email,
+    required String username,
+    required DateTime? birthDate,
+    DateTime? now,
+  }) {
+    return AccountDraftErrors(
+      email: _emailError(email),
+      username: _usernameError(username),
+      birthDate: _birthDateError(birthDate, now ?? DateTime.now()),
+    );
+  }
+
+  static AccountDraft? parseSocial({
+    required String email,
+    required String username,
+    required DateTime? birthDate,
+    DateTime? now,
+  }) {
+    final errors = validateSocial(
+      email: email,
+      username: username,
+      birthDate: birthDate,
+      now: now,
+    );
+    if (errors.hasErrors || birthDate == null) {
+      return null;
+    }
+    return AccountDraft(
+      email: email.trim(),
+      username: username.trim(),
+      password: '',
+      birthDate: DateTime(birthDate.year, birthDate.month, birthDate.day),
+    );
+  }
+
   static DateTime? parseBirthDate(String value) {
     final match = RegExp(r'^(\d{4})-(\d{2})-(\d{2})$').firstMatch(value.trim());
     if (match == null) {

@@ -37,6 +37,19 @@ void main() {
     expect(errors.birthDate, 'You must be at least 13 years old');
   });
 
+  test('accepts social signup with username and birth date only', () {
+    final draft = AccountValidator.parseSocial(
+      email: 'person@example.com',
+      username: 'personexample',
+      birthDate: DateTime(2000, 5, 4),
+      now: now,
+    );
+
+    expect(draft, isNotNull);
+    expect(draft!.password, isEmpty);
+    expect(draft.username, 'personexample');
+  });
+
   test('parses and suggests values from social identity details', () {
     expect(AccountValidator.parseBirthDate('2001-02-03'), DateTime(2001, 2, 3));
     expect(AccountValidator.parseBirthDate('2001-13-03'), isNull);

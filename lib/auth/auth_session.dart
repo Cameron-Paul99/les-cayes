@@ -89,7 +89,9 @@ class AuthSession extends ChangeNotifier {
       final matchesIdentifier =
           account.email.toLowerCase() == value ||
           account.username.toLowerCase() == value;
-      if (matchesIdentifier && stored.password == password) {
+      if (matchesIdentifier &&
+          stored.password.isNotEmpty &&
+          stored.password == password) {
         _account = account;
         _pendingIdentity = null;
         _choosingSignup = false;
