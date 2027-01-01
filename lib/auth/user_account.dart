@@ -18,3 +18,13 @@ class UserAccount {
   final String? providerSubject;
   final String? displayName;
 }
+
+/// Account plus the password collected at signup.
+///
+/// Password login is checked in memory until jacmel can persist accounts.
+class StoredAccount {
+  const StoredAccount({required this.account, required this.password});
+
+  final UserAccount account;
+  final String password;
+}

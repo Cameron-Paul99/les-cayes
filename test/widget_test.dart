@@ -17,15 +17,16 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Les Cayes'), findsOneWidget);
+    expect(find.text('Username or email'), findsOneWidget);
+    expect(find.text('Password'), findsOneWidget);
+    expect(find.text('Log in'), findsOneWidget);
     expect(find.text('Continue with Google'), findsOneWidget);
     expect(find.text('Continue with Apple'), findsOneWidget);
     expect(find.text('Create an account'), findsOneWidget);
     expect(find.text('Your feed'), findsNothing);
   });
 
-  testWidgets('creates an account without social login', (
-    WidgetTester tester,
-  ) async {
+  testWidgets('creates an account with email', (WidgetTester tester) async {
     final session = AuthSession();
     addTearDown(session.dispose);
 
@@ -38,10 +39,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Create an account'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Create your Les Cayes profile'), findsOneWidget);
+    await _openEmailSignup(tester);
     await _fillProfileForm(tester);
     await _submitProfile(tester);
 
@@ -58,8 +56,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Create an account'));
-    await tester.pumpAndSettle();
+    await _openEmailSignup(tester);
     await _submitProfile(tester);
 
     expect(find.text('Enter an email address'), findsOneWidget);
@@ -77,6 +74,65 @@ void main() {
     expect(find.text('Enter a password'), findsNothing);
     expect(find.text('Confirm your password'), findsNothing);
     expect(find.text('Enter your birth date'), findsNothing);
+  });
+
+  testWidgets('logs in with username or email and password', (
+    WidgetTester tester,
+  ) async {
+    final session = AuthSession();
+    addTearDown(session.dispose);
+
+    await tester.pumpWidget(
+      LesCayesApp(
+        session: session,
+        api: FakeAuthClient(),
+        oauthLauncher: FakeOAuthLauncher(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await _openEmailSignup(tester);
+    await _fillProfileForm(tester);
+    await _submitProfile(tester);
+    expect(find.text('Your feed'), findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.person_outline));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sign out'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.byKey(const Key('loginIdentifierField')),
+      'newuser',
+    );
+    await tester.enterText(
+      find.byKey(const Key('loginPasswordField')),
+      'password1',
+    );
+    await tester.tap(find.byKey(const Key('loginButton')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Your feed'), findsOneWidget);
+    expect(session.account?.username, 'newuser');
+
+    await tester.tap(find.byIcon(Icons.person_outline));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sign out'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.byKey(const Key('loginIdentifierField')),
+      'new@example.com',
+    );
+    await tester.enterText(
+      find.byKey(const Key('loginPasswordField')),
+      'wrong-password',
+    );
+    await tester.tap(find.byKey(const Key('loginButton')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Incorrect username, email, or password'), findsOneWidget);
+    expect(find.text('Your feed'), findsNothing);
   });
 
   testWidgets('Google sign-in opens create profile with identity details', (
@@ -123,6 +179,45 @@ void main() {
     expect(session.account?.provider, 'google');
     expect(session.account?.email, 'person@example.com');
     expect(session.account?.username, 'personexample');
+  });
+
+  testWidgets('create account with Google opens the profile form', (
+    WidgetTester tester,
+  ) async {
+    final session = AuthSession();
+    addTearDown(session.dispose);
+
+    await tester.pumpWidget(
+      LesCayesApp(
+        session: session,
+        api: FakeAuthClient(),
+        oauthLauncher: FakeOAuthLauncher(
+          identity: const AuthIdentity(
+            provider: 'google',
+            subject: 'google-user',
+            email: 'person@example.com',
+            emailVerified: true,
+            name: 'Person Example',
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('Create an account'));
+    await tester.tap(find.text('Create an account'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Create account with Google'), findsOneWidget);
+    expect(find.text('Create account with Apple'), findsOneWidget);
+    expect(find.text('Create account with email'), findsOneWidget);
+
+    await tester.tap(find.text('Create account with Google'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Finish creating your account'), findsOneWidget);
+    expect(find.text('Connected with google'), findsOneWidget);
+    expect(session.pendingIdentity?.email, 'person@example.com');
   });
 
   testWidgets('shows a login error from the backend', (
@@ -194,7 +289,18 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Continue with Google'), findsOneWidget);
+    expect(find.text('Log in'), findsOneWidget);
   });
+}
+
+Future<void> _openEmailSignup(WidgetTester tester) async {
+  await tester.ensureVisible(find.text('Create an account'));
+  await tester.tap(find.text('Create an account'));
+  await tester.pumpAndSettle();
+  expect(find.text('Create your Les Cayes account'), findsOneWidget);
+  await tester.tap(find.byKey(const Key('createWithEmailButton')));
+  await tester.pumpAndSettle();
+  expect(find.text('Create your Les Cayes profile'), findsOneWidget);
 }
 
 Future<void> _fillProfileForm(

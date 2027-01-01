@@ -4,10 +4,11 @@ import 'package:les_cayes/auth/auth_client.dart';
 import 'package:les_cayes/auth/auth_session.dart';
 import 'package:les_cayes/auth/oauth_launcher.dart';
 import 'package:les_cayes/screens/app_shell.dart';
+import 'package:les_cayes/screens/create_account_page.dart';
 import 'package:les_cayes/screens/create_profile_page.dart';
 import 'package:les_cayes/screens/login_page.dart';
 
-/// Routes between login, profile creation, and the signed-in app.
+/// Routes between login, signup, profile creation, and the signed-in app.
 class AuthGate extends StatelessWidget {
   const AuthGate({
     super.key,
@@ -33,6 +34,13 @@ class AuthGate extends StatelessWidget {
           return CreateProfilePage(
             session: session,
             identity: session.pendingIdentity,
+          );
+        }
+        if (session.isChoosingSignup) {
+          return CreateAccountPage(
+            session: session,
+            api: api,
+            oauthLauncher: oauthLauncher,
           );
         }
         return LoginPage(

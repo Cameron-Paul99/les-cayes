@@ -2,7 +2,7 @@
 
 Flutter frontend for an interactive social media mobile app.
 
-The app opens on a login page that uses the [jacmel](https://github.com/Cameron-Paul99/jacmel) backend for Google and Apple sign-in. Users can also create an account with email, username, password, and birth date. After Google or Apple returns a verified identity, those details are used to prefill the create-account page. The five-tab shell (`Feed`, `Discover`, `Create`, `Activity`, `Profile`) is shown after the profile is created.
+The app opens on a login page that asks for a username or email and password, or Google and Apple sign-in through the [jacmel](https://github.com/Cameron-Paul99/jacmel) backend. **Create an account** offers Google, Apple, or email signup. Email signup uses the profile form for email, username, password, and birth date. After Google or Apple returns a verified identity, those details prefill that form. The five-tab shell (`Feed`, `Discover`, `Create`, `Activity`, `Profile`) is shown after login or account creation.
 
 ## Requirements
 
@@ -36,15 +36,13 @@ Use `10.0.2.2` on the Android emulator so the app can reach a backend on the hos
 
 ## Login flow
 
-1. `GET /auth/providers` decides which buttons are available.
-2. `GET /auth/{google|apple}/login?format=json` returns `authorization_url`.
-3. On Android and iOS, the app opens that URL in a WebView.
+1. The login page accepts a username or email and password.
+2. Google and Apple login use jacmel: `GET /auth/providers`, then `GET /auth/{google|apple}/login?format=json`.
+3. On Android and iOS, the app opens the provider URL in a WebView.
 4. jacmel finishes the provider callback and returns the verified identity JSON.
-5. The app opens the create-account page and prefills email and a suggested username from the verified identity.
-6. The user finishes the account with email, username, password, and birth date.
-7. The app keeps the created account in memory for the current session. jacmel does not persist accounts or issue an account session yet.
-
-Users can also open **Create an account** from the login page and fill the same fields without Google or Apple.
+5. If that Google or Apple identity already has a local account, the app signs the user in. Otherwise it opens the profile form and prefills email and a suggested username.
+6. **Create an account** offers Google, Apple, or email. Email signup collects email, username, password, and birth date.
+7. The app keeps created accounts in memory so the user can log back in with username or email and password. jacmel does not persist accounts or issue an account session yet.
 
 ## Run
 
@@ -71,7 +69,7 @@ lib/
   app.dart                  MaterialApp, theme, and auth gate
   auth/                     jacmel login client and session
   theme/app_theme.dart      Light and dark Material 3 theme
-  screens/                  Login, create account, OAuth WebView, and app shell
+  screens/                  Login, signup chooser, profile form, OAuth WebView, and app shell
 android/                    Android host project
 ios/                        iOS host project
 web/                        Web host project

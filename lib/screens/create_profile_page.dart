@@ -26,6 +26,7 @@ class _CreateProfilePageState extends State<CreateProfilePage> {
   var _obscurePassword = true;
   var _obscureConfirm = true;
   var _submitted = false;
+  String? _formError;
 
   AuthIdentity? get _identity =>
       widget.identity ?? widget.session.pendingIdentity;
@@ -127,7 +128,10 @@ class _CreateProfilePageState extends State<CreateProfilePage> {
       });
       return;
     }
-    widget.session.completeAccount(draft);
+    final error = widget.session.completeAccount(draft);
+    if (error != null) {
+      setState(() => _formError = error);
+    }
   }
 
   @override
@@ -179,7 +183,12 @@ class _CreateProfilePageState extends State<CreateProfilePage> {
                       enabled: !_emailLocked,
                       keyboardType: TextInputType.emailAddress,
                       autofillHints: const [AutofillHints.email],
-                      onChanged: _onFieldChanged,
+                      onChanged: (value) {
+                        if (_formError != null) {
+                          setState(() => _formError = null);
+                        }
+                        _onFieldChanged(value);
+                      },
                       decoration: InputDecoration(
                         labelText: 'Email',
                         errorText: _errors.email,
@@ -274,6 +283,16 @@ class _CreateProfilePageState extends State<CreateProfilePage> {
                       },
                     ),
                     const SizedBox(height: 24),
+                    if (_formError != null) ...[
+                      Text(
+                        _formError!,
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: theme.colorScheme.error,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
                     FilledButton(
                       key: const Key('createAccountButton'),
                       onPressed: _submit,
