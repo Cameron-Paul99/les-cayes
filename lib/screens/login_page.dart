@@ -2,11 +2,11 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:les_cayes/auth/auth_client.dart';
 import 'package:les_cayes/auth/auth_exception.dart';
-import 'package:les_cayes/auth/auth_identity.dart';
 import 'package:les_cayes/auth/auth_session.dart';
 import 'package:les_cayes/auth/oauth_launcher.dart';
+import 'package:les_cayes/screens/social_auth_buttons.dart';
 
-/// Google and Apple sign-in screen backed by the jacmel login service.
+/// Username or email and password login, with Google and Apple as alternatives.
 class LoginPage extends StatefulWidget {
   const LoginPage({
     super.key,
@@ -24,72 +24,56 @@ class LoginPage extends StatefulWidget {
 }
 
 class _LoginPageState extends State<LoginPage> {
-  AuthProviders? _providers;
-  String? _error;
-  String? _busyProvider;
-  var _loadingProviders = true;
+  final _identifierController = TextEditingController();
+  final _passwordController = TextEditingController();
+  String? _identifierError;
+  String? _passwordError;
+  String? _formError;
+  var _obscurePassword = true;
+  var _submitting = false;
 
   @override
-  void initState() {
-    super.initState();
-    _loadProviders();
+  void dispose() {
+    _identifierController.dispose();
+    _passwordController.dispose();
+    super.dispose();
   }
 
-  Future<void> _loadProviders() async {
-    setState(() {
-      _loadingProviders = true;
-      _error = null;
-    });
-
-    try {
-      final providers = await widget.api.fetchProviders();
-      if (!mounted) {
-        return;
-      }
-      setState(() {
-        _providers = providers;
-        _loadingProviders = false;
-      });
-    } on AuthException catch (error) {
-      if (!mounted) {
-        return;
-      }
-      setState(() {
-        _loadingProviders = false;
-        _error = error.message;
-        _providers = const AuthProviders(google: true, apple: true);
-      });
+  Future<void> _submit() async {
+    if (_submitting) {
+      return;
     }
-  }
-
-  Future<void> _signIn(String provider) async {
+    final identifier = _identifierController.text.trim();
+    final password = _passwordController.text;
     setState(() {
-      _busyProvider = provider;
-      _error = null;
+      _identifierError = identifier.isEmpty
+          ? 'Enter a username or email'
+          : null;
+      _passwordError = password.isEmpty ? 'Enter a password' : null;
+      _formError = null;
     });
+    if (_identifierError != null || _passwordError != null) {
+      return;
+    }
 
+    setState(() => _submitting = true);
     try {
-      final authorizationUrl = await widget.api.startLogin(provider);
+      final user = await widget.api.signIn(
+        login: identifier,
+        password: password,
+      );
       if (!mounted) {
         return;
       }
-      final identity = await widget.oauthLauncher.complete(
-        context: context,
-        provider: provider,
-        authorizationUrl: authorizationUrl,
-      );
-      if (!mounted || identity == null) {
-        return;
-      }
-      widget.session.signIn(identity);
+      widget.session.signIn(user);
     } on AuthException catch (error) {
       if (!mounted) {
         return;
       }
-      setState(() => _error = error.message);
+      setState(() => _formError = error.message);
     } finally {
       if (mounted) {
-        setState(() => _busyProvider = null);
+        setState(() => _submitting = false);
       }
     }
   }
@@ -97,153 +81,144 @@ class _LoginPageState extends State<LoginPage> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final providers = _providers;
-    final googleEnabled = providers?.google ?? true;
-    final appleEnabled = providers?.apple ?? true;
 
     return Scaffold(
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 400),
-            child: Padding(
+            child: SingleChildScrollView(
               padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const Spacer(),
-                  Icon(
-                    Icons.forum_outlined,
-                    size: 56,
-                    color: theme.colorScheme.primary,
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    'Les Cayes',
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.headlineMedium,
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Sign in to continue to your feed, messages, and profile.',
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.bodyLarge?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
+              child: AutofillGroup(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Icon(
+                      Icons.forum_outlined,
+                      size: 56,
+                      color: theme.colorScheme.primary,
                     ),
-                  ),
-                  const Spacer(),
-                  if (_loadingProviders)
-                    const Padding(
-                      padding: EdgeInsets.only(bottom: 16),
-                      child: Center(child: CircularProgressIndicator()),
-                    ),
-                  _LoginButton(
-                    label: 'Continue with Google',
-                    icon: Icons.login,
-                    busy: _busyProvider == 'google',
-                    enabled:
-                        _busyProvider == null &&
-                        !_loadingProviders &&
-                        googleEnabled,
-                    onPressed: () => _signIn('google'),
-                  ),
-                  const SizedBox(height: 12),
-                  _LoginButton(
-                    label: 'Continue with Apple',
-                    icon: Icons.apple,
-                    busy: _busyProvider == 'apple',
-                    enabled:
-                        _busyProvider == null &&
-                        !_loadingProviders &&
-                        appleEnabled,
-                    filled: true,
-                    onPressed: () => _signIn('apple'),
-                  ),
-                  if (!googleEnabled || !appleEnabled) ...[
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 16),
                     Text(
-                      _unavailableMessage(googleEnabled, appleEnabled),
+                      'Les Cayes',
                       textAlign: TextAlign.center,
-                      style: theme.textTheme.bodySmall?.copyWith(
+                      style: theme.textTheme.headlineMedium,
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Log in with a username or email, or continue with Google or Apple.',
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.bodyLarge?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
                     ),
-                  ],
-                  if (_error != null) ...[
-                    const SizedBox(height: 16),
-                    Text(
-                      _error!,
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: theme.colorScheme.error,
+                    const SizedBox(height: 24),
+                    TextField(
+                      key: const Key('loginIdentifierField'),
+                      controller: _identifierController,
+                      keyboardType: TextInputType.emailAddress,
+                      textInputAction: TextInputAction.next,
+                      autofillHints: const [
+                        AutofillHints.username,
+                        AutofillHints.email,
+                      ],
+                      decoration: InputDecoration(
+                        labelText: 'Username or email',
+                        errorText: _identifierError,
                       ),
+                      onChanged: (_) {
+                        if (_identifierError != null || _formError != null) {
+                          setState(() {
+                            _identifierError = null;
+                            _formError = null;
+                          });
+                        }
+                      },
                     ),
+                    const SizedBox(height: 16),
+                    TextField(
+                      key: const Key('loginPasswordField'),
+                      controller: _passwordController,
+                      obscureText: _obscurePassword,
+                      textInputAction: TextInputAction.done,
+                      autofillHints: const [AutofillHints.password],
+                      onSubmitted: (_) => _submit(),
+                      decoration: InputDecoration(
+                        labelText: 'Password',
+                        errorText: _passwordError,
+                        suffixIcon: IconButton(
+                          tooltip: _obscurePassword
+                              ? 'Show password'
+                              : 'Hide password',
+                          onPressed: () => setState(
+                            () => _obscurePassword = !_obscurePassword,
+                          ),
+                          icon: Icon(
+                            _obscurePassword
+                                ? Icons.visibility_outlined
+                                : Icons.visibility_off_outlined,
+                          ),
+                        ),
+                      ),
+                      onChanged: (_) {
+                        if (_passwordError != null || _formError != null) {
+                          setState(() {
+                            _passwordError = null;
+                            _formError = null;
+                          });
+                        }
+                      },
+                    ),
+                    if (_formError != null) ...[
+                      const SizedBox(height: 12),
+                      Text(
+                        _formError!,
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: theme.colorScheme.error,
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 16),
+                    FilledButton(
+                      key: const Key('loginButton'),
+                      onPressed: _submitting ? null : _submit,
+                      child: Text(_submitting ? 'Logging in…' : 'Log in'),
+                    ),
+                    const SizedBox(height: 20),
+                    Row(
+                      children: [
+                        const Expanded(child: Divider()),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          child: Text(
+                            'or',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                        const Expanded(child: Divider()),
+                      ],
+                    ),
+                    const SizedBox(height: 20),
+                    SocialAuthButtons(
+                      api: widget.api,
+                      oauthLauncher: widget.oauthLauncher,
+                      onUser: widget.session.signIn,
+                    ),
+                    const SizedBox(height: 16),
                     TextButton(
-                      onPressed: _busyProvider == null ? _loadProviders : null,
-                      child: const Text('Try again'),
+                      onPressed: widget.session.beginSignup,
+                      child: const Text('Create an account'),
                     ),
                   ],
-                  const SizedBox(height: 24),
-                ],
+                ),
               ),
             ),
           ),
         ),
       ),
-    );
-  }
-
-  String _unavailableMessage(bool googleEnabled, bool appleEnabled) {
-    if (!googleEnabled && !appleEnabled) {
-      return 'Google and Apple login are not configured on the server.';
-    }
-    if (!googleEnabled) {
-      return 'Google login is not configured on the server.';
-    }
-    return 'Apple login is not configured on the server.';
-  }
-}
-
-class _LoginButton extends StatelessWidget {
-  const _LoginButton({
-    required this.label,
-    required this.icon,
-    required this.busy,
-    required this.enabled,
-    required this.onPressed,
-    this.filled = false,
-  });
-
-  final String label;
-  final IconData icon;
-  final bool busy;
-  final bool enabled;
-  final VoidCallback onPressed;
-  final bool filled;
-
-  @override
-  Widget build(BuildContext context) {
-    final onTap = enabled && !busy ? onPressed : null;
-    final buttonIcon = busy
-        ? const SizedBox(
-            width: 18,
-            height: 18,
-            child: CircularProgressIndicator(strokeWidth: 2),
-          )
-        : Icon(icon);
-
-    if (filled) {
-      return FilledButton.icon(
-        onPressed: onTap,
-        icon: buttonIcon,
-        label: Text(label),
-      );
-    }
-
-    return OutlinedButton.icon(
-      onPressed: onTap,
-      icon: buttonIcon,
-      label: Text(label),
     );
   }
 }

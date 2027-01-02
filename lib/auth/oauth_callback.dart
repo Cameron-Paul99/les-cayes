@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'package:les_cayes/auth/auth_exception.dart';
-import 'package:les_cayes/auth/auth_identity.dart';
+import 'package:les_cayes/auth/user_account.dart';
 
 /// Helpers for reading the jacmel OAuth callback payload.
 abstract final class OAuthCallback {
@@ -17,7 +17,7 @@ abstract final class OAuthCallback {
     return currentUrl.startsWith(redirectUri);
   }
 
-  static AuthIdentity parseIdentity(String rawBody) {
+  static UserAccount parseUser(String rawBody) {
     final body = rawBody.trim();
     if (body.isEmpty) {
       throw const AuthException('Login callback returned an empty response');
@@ -44,7 +44,7 @@ abstract final class OAuthCallback {
     }
 
     try {
-      return AuthIdentity.fromJson(decoded);
+      return UserAccount.fromJson(decoded);
     } on FormatException catch (error) {
       throw AuthException(error.message);
     }

@@ -2,13 +2,13 @@
 
 Flutter frontend for an interactive social media mobile app.
 
-The app opens on a login page that uses the [jacmel](https://github.com/Cameron-Paul99/jacmel) backend for Google and Apple sign-in. After jacmel returns a verified identity, the five-tab shell (`Feed`, `Discover`, `Create`, `Activity`, `Profile`) is shown.
+The app opens on a login page that asks for a username or email and password, or Google and Apple sign-in through the [jacmel](https://github.com/Cameron-Paul99/jacmel) backend. **Create an account** offers Google, Apple, or email signup. Email signup uses the profile form for email, username, password, and birth date. After a first Google or Apple sign-in, a separate page asks for a username and birth date. The five-tab shell (`Feed`, `Discover`, `Create`, `Activity`, `Profile`) is shown after login or account creation.
 
 ## Requirements
 
 - [Flutter](https://docs.flutter.dev/get-started/install) 3.50 or newer
 - Dart 3.14 or newer
-- The jacmel backend running locally, with Google and/or Apple credentials set
+- The jacmel backend running locally, with MongoDB and Google and/or Apple credentials set
 - Android Studio / Android SDK to run on Android
 - Xcode to run on iOS
 - Chrome to run on the web
@@ -20,9 +20,10 @@ flutter pub get
 flutter doctor
 ```
 
-Start jacmel from that repository:
+Start MongoDB, then start jacmel from that repository with `MONGO_URI` set:
 
 ```bash
+export MONGO_URI=mongodb://127.0.0.1:27017/jacmel
 go run ./cmd/server
 ```
 
@@ -36,11 +37,13 @@ Use `10.0.2.2` on the Android emulator so the app can reach a backend on the hos
 
 ## Login flow
 
-1. `GET /auth/providers` decides which buttons are available.
-2. `GET /auth/{google|apple}/login?format=json` returns `authorization_url`.
-3. On Android and iOS, the app opens that URL in a WebView.
-4. jacmel finishes the provider callback and returns the verified identity JSON.
-5. The app keeps that identity in memory for the current session. jacmel does not issue an account session yet.
+1. The login page accepts a username or email and password and calls `POST /auth/login`.
+2. Google and Apple login use jacmel: `GET /auth/providers`, then `GET /auth/{google|apple}/login?format=json`.
+3. On Android and iOS, the app opens the provider URL in a WebView.
+4. jacmel finishes the provider callback, saves the user, and returns the stored account JSON, including `id`.
+5. If that Google or Apple account already has a username and birth date, the app signs the user in. Otherwise a separate page asks for those fields and saves them with `POST /users/profile`.
+6. **Create an account** offers Google, Apple, or email. Email signup collects email, username, password, and birth date and calls `POST /users`. After Google or Apple create-account, the same username and birth date page is shown.
+7. jacmel does not issue a session token yet. The app keeps the returned user in memory for the current run and uses that user id when saving a Google or Apple profile. Passwords are sent only to jacmel and are not stored in the app.
 
 ## Run
 
@@ -65,9 +68,9 @@ flutter test
 lib/
   main.dart                 App entry point
   app.dart                  MaterialApp, theme, and auth gate
-  auth/                     jacmel login client and session
+  auth/                     jacmel account client and session
   theme/app_theme.dart      Light and dark Material 3 theme
-  screens/                  Login page, OAuth WebView, and app shell
+  screens/                  Login, signup chooser, email profile form, social profile page, OAuth WebView, and app shell
 android/                    Android host project
 ios/                        iOS host project
 web/                        Web host project

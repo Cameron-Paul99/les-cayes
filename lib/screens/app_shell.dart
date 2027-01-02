@@ -1,13 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'package:les_cayes/auth/auth_identity.dart';
+import 'package:les_cayes/auth/account_draft.dart';
+import 'package:les_cayes/auth/user_account.dart';
 import 'package:les_cayes/screens/placeholder_tab.dart';
 
 /// Root navigation for the social client.
 class AppShell extends StatefulWidget {
-  const AppShell({super.key, required this.identity, required this.onSignOut});
+  const AppShell({super.key, required this.account, required this.onSignOut});
 
-  final AuthIdentity identity;
+  final UserAccount account;
   final VoidCallback onSignOut;
 
   @override
@@ -63,7 +64,7 @@ class _AppShellState extends State<AppShell> {
     return Scaffold(
       appBar: AppBar(title: const Text('Les Cayes')),
       body: _index == _tabs.length - 1
-          ? _ProfileTab(identity: widget.identity, onSignOut: widget.onSignOut)
+          ? _ProfileTab(account: widget.account, onSignOut: widget.onSignOut)
           : PlaceholderTab(
               icon: tab.selectedIcon,
               title: tab.title,
@@ -102,14 +103,16 @@ class _AppTab {
 }
 
 class _ProfileTab extends StatelessWidget {
-  const _ProfileTab({required this.identity, required this.onSignOut});
+  const _ProfileTab({required this.account, required this.onSignOut});
 
-  final AuthIdentity identity;
+  final UserAccount account;
   final VoidCallback onSignOut;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final provider = account.provider;
+    final birthDate = account.birthDate;
 
     return Center(
       child: ConstrainedBox(
@@ -121,18 +124,29 @@ class _ProfileTab extends StatelessWidget {
             children: [
               Icon(Icons.person, size: 48, color: theme.colorScheme.primary),
               const SizedBox(height: 16),
-              Text(identity.displayName, style: theme.textTheme.headlineSmall),
-              const SizedBox(height: 8),
-              Text(
-                'Signed in with ${identity.provider}',
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
+              Text(account.username, style: theme.textTheme.headlineSmall),
+              if (account.email.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Text(
+                  account.email,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
                 ),
-              ),
-              if (identity.email != null && identity.email!.isNotEmpty) ...[
+              ],
+              if (birthDate != null) ...[
                 const SizedBox(height: 4),
                 Text(
-                  identity.email!,
+                  'Born ${AccountValidator.formatBirthDate(birthDate)}',
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+              if (provider != null && provider.isNotEmpty) ...[
+                const SizedBox(height: 4),
+                Text(
+                  'Connected with $provider',
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
