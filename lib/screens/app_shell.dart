@@ -1,10 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'package:les_cayes/auth/auth_identity.dart';
 import 'package:les_cayes/screens/placeholder_tab.dart';
 
 /// Root navigation for the social client.
 class AppShell extends StatefulWidget {
-  const AppShell({super.key});
+  const AppShell({super.key, required this.identity, required this.onSignOut});
+
+  final AuthIdentity identity;
+  final VoidCallback onSignOut;
 
   @override
   State<AppShell> createState() => _AppShellState();
@@ -58,11 +62,13 @@ class _AppShellState extends State<AppShell> {
 
     return Scaffold(
       appBar: AppBar(title: const Text('Les Cayes')),
-      body: PlaceholderTab(
-        icon: tab.selectedIcon,
-        title: tab.title,
-        message: tab.message,
-      ),
+      body: _index == _tabs.length - 1
+          ? _ProfileTab(identity: widget.identity, onSignOut: widget.onSignOut)
+          : PlaceholderTab(
+              icon: tab.selectedIcon,
+              title: tab.title,
+              message: tab.message,
+            ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _index,
         onDestinationSelected: (index) => setState(() => _index = index),
@@ -93,4 +99,54 @@ class _AppTab {
   final IconData selectedIcon;
   final String title;
   final String message;
+}
+
+class _ProfileTab extends StatelessWidget {
+  const _ProfileTab({required this.identity, required this.onSignOut});
+
+  final AuthIdentity identity;
+  final VoidCallback onSignOut;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 360),
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.person, size: 48, color: theme.colorScheme.primary),
+              const SizedBox(height: 16),
+              Text(identity.displayName, style: theme.textTheme.headlineSmall),
+              const SizedBox(height: 8),
+              Text(
+                'Signed in with ${identity.provider}',
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+              if (identity.email != null && identity.email!.isNotEmpty) ...[
+                const SizedBox(height: 4),
+                Text(
+                  identity.email!,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+              const SizedBox(height: 24),
+              OutlinedButton(
+                onPressed: onSignOut,
+                child: const Text('Sign out'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
